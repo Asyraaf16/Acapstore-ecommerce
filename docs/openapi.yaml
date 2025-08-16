@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: Acapstore API
+  version: 0.1.0
+  description: |
+    OpenAPI for Acapstore MERN e‑commerce.
+servers:
+  - url: http://localhost:5000/api
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  service: { type: string }
+              example: { ok: true, service: acapstore-api }
+
+  /products:
+    get:
+      summary: List products
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 12 }
+        - in: query
+          name: sort
+          schema: { type: string, description: "e.g. price:asc, createdAt:desc" }
+      responses:
+        '200':
+          description: Product list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+              example:
+                data: [ { "_id": "64a", "name": "Keyboard", "price": 129.9 } ]
+                pagination: { page: 1, limit: 12, total: 57, pages: 5 }
+
+  /products/{id}:
+    get:
+      summary: Get product by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          description: Not found
+
+  /cart:
+    get:
+      summary: Get current cart
+      responses:
+        '200':
+          description: Current cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+    post:
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItemInput'
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+    delete:
+      summary: Clear cart
+      responses:
+        '204':
+          description: Cleared
+
+  /cart/items/{itemId}:
+    patch:
+      summary: Update cart item
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemInput'
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+    delete:
+      summary: Remove cart item
+      parameters:
+        - in: path
+          name: itemId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+
+  /orders:
+    post:
+      summary: Create order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderInput'
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreated'
+  /orders/{id}:
+    get:
+      summary: Get order by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          description: Not found
+
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        price: { type: number }
+        images:
+          type: array
+          items: { type: string }
+        category: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        pages: { type: integer }
+
+    CartItem:
+      type: object
+      properties:
+        itemId: { type: string }
+        productId: { type: string }
+        name: { type: string, nullable: true }
+        price: { type: number, nullable: true }
+        qty: { type: integer }
+        options:
+          type: object
+          additionalProperties: true
+
+    Cart:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CartItem' }
+        subtotal: { type: number }
+
+    AddCartItemInput:
+      type: object
+      required: [productId, qty]
+      properties:
+        productId: { type: string }
+        qty: { type: integer, minimum: 1 }
+        options:
+          type: object
+          additionalProperties: true
+
+    UpdateCartItemInput:
+      type: object
+      properties:
+        qty: { type: integer, minimum: 0 }
+        options:
+          type: object
+          additionalProperties: true
+
+    CreateOrderInput:
+      type: object
+      required: [customer, shipping, items, payment]
+      properties:
+        customer:
+          type: object
+          properties:
+            name: { type: string }
+            email: { type: string, format: email }
+        shipping:
+          type: object
+          properties:
+            address1: { type: string }
+            city: { type: string }
+            postcode: { type: string }
+            country: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [productId, qty, price]
+            properties:
+              productId: { type: string }
+              qty: { type: integer }
+              price: { type: number }
+        payment:
+          type: object
+          properties:
+            method: { type: string, enum: [cod, test, stripe] }
+
+    OrderCreated:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string }
+        total: { type: number }
+
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/OrderCreated'
+        - type: object
+          properties:
+            customer:
+              type: object
+            shipping:
+              type: object
+            items:
+              type: array
+              items:
+                type: object
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
